@@ -120,3 +120,15 @@ class OrderItem(Base):
     quantity: Mapped[int] = mapped_column(Integer)
 
     order: Mapped["Order"] = relationship(back_populates = "items")
+
+
+class ChatMessage(Base):
+    __tablename__ = "chat_messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key = True, autoincrement = True)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), index = True)
+    session_id: Mapped[str] = mapped_column(String(64), index = True)
+    role: Mapped[str] = mapped_column(String(16))
+    content: Mapped[str] = mapped_column(Text)
+    meta: Mapped[dict | None] = mapped_column(JSON, nullable = True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone = True), default = utcnow)
