@@ -39,11 +39,28 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://api.groq.com/openai/v1"
     llm_model: str = "openai/gpt-oss-120b"
 
+    # Separate TPM buckets on Groq free tier; used automatically if primary hits 429
+    llm_fallback_models: str = "llama-3.3-70b-versatile,qwen/qwen3-32b"
+    llm_timeout_seconds: float = 30.0
+    llm_max_tokens: int = 700
+    llm_max_retries: int = 3
+
     frontend_url: str = "http://localhost:5173"
     high_value_threshold: int = 2000
     confirmation_ttl_seconds: int = 300  # 5 minutes
 
     model_config = SettingsConfigDict(env_file = str(BASE_DIR / ".env"), env_file_encoding = "utf-8",extra = "ignore")
+
+    
+    def get_llm_model_chain(self) -> list[str]:
+        fallbacks = [m.strip() for m in self.llm_fallback_models.split(",") if m.strip()]
+        seen: list[str] = []
+
+        for m in [self.llm_model.strip(), *fallbacks]:
+            if m and m not in seen:
+                seen.append(m)
+        
+        return seen
 
 
 @lru_cache
