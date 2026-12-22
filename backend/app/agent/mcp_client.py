@@ -19,6 +19,7 @@ class MCPToolClient:
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self._req_counter = 0
+        self._client: httpx.AsyncClient | None = None
 
 
     def _headers(self) -> dict[str, str]:
@@ -30,6 +31,24 @@ class MCPToolClient:
             "Content-Type": "application/json",
             "Accept": "application/json, text/event-stream",
         }
+
+
+    def _build_client(self) -> httpx.AsyncClient:
+     kwargs: dict[str, Any] = {"base_url": self.base_url, "timeout": self.timeout}
+     if self.asgi_app is not None:
+         kwargs["transport"] = httpx.ASGITransport(app=self.asgi_app)
+     return httpx.AsyncClient(**kwargs)
+
+
+    async def __aenter__(self) -> "MCPToolClient":
+        self._client = self._build_client()
+        return self
+
+
+    async def __aexit__(self, *_exc: Any) -> None:
+        if self._client is not None:
+         await self._client.aclose()
+         self._client = None
 
 
     async def _post_rpc(self, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -44,15 +63,14 @@ class MCPToolClient:
             "params": params or {},
         }
 
-        client_kwargs: dict[str, Any] = {"base_url": self.base_url, "timeout": self.timeout}
+        if self._client is not None:
+         response = await self._client.post("/mcp", json=payload, headers=self._headers())
+        else:
+            async with self._build_client() as client:
+                response = await client.post("/mcp", json=payload, headers=self._headers())
 
-        if self.asgi_app is not None:
-            client_kwargs["transport"] = httpx.ASGITransport(app = self.asgi_app)
-
-        async with httpx.AsyncClient(**client_kwargs) as client:
-            response = await client.post("/mcp", json = payload, headers = self._headers())
-            response.raise_for_status()
-            data = response.json()
+        response.raise_for_status()
+        data = response.json()
 
         if "error" in data and data["error"] is not None:
             raise RuntimeError(f"MCP JSON-RPC error: {data['error']}")
