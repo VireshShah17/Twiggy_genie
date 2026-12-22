@@ -42,6 +42,9 @@ _db_url, _connect_args = _prepare_async_url(settings.database_url)
 _is_serverless = bool(os.getenv("VERCEL"))
 _is_sqlite = _db_url.startswith("sqlite")
 
+if _is_sqlite:
+    _connect_args["timeout"] = 15
+
 engine_kwargs: dict = {"echo": False, "connect_args": _connect_args}
 
 if _is_serverless and not _is_sqlite:
