@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from app.api.auth import router as auth_router
 from app.api.commerce import router as commerce_router
+from app.api.chat import router as chat_router
 from app.config import get_settings
 from app.db.seed import seed_database
 from app.services.guardrails import GuardrailViolation
@@ -66,6 +67,7 @@ def create_app() -> FastAPI:
 
     app.include_router(auth_router)
     app.include_router(commerce_router)
+    app.include_router(chat_router)
 
     # Mounted last so /health, /docs, and /api/* match first, while /mcp is served directly without 307 redirects
     app.mount("/", mcp_http_app)
