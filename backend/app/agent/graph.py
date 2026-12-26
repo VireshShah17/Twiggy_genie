@@ -9,7 +9,7 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, System
 from langchain_openai import ChatOpenAI
 from langgraph.graph import END, StateGraph
 from langgraph.graph.message import add_messages
-from openai import APIConnectionError, APITimeoutError, BadRequestError, InternalServerError, RateLimitError
+from openai import APIConnectionError, APITimeoutError, BadRequestError, InternalServerError, RateLimitError, PermissionDeniedError, NotFoundError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.agent.mcp_client import MCPToolClient
@@ -262,7 +262,7 @@ async def _invoke_llm_with_resilience(messages: list[BaseMessage], openai_tools:
     for attempt in range(settings.llm_max_retries + 1):
 
         for model_idx, model_name in enumerate(model_chain):
-            client = ChatOpenAI(api_key = SecretStr(settings.llm_api_key), base_url = settings.llm_base_url, model = model_name, temperature = 0.1, max_tokens = settings.llm_max_tokens, timeout = settings.llm_timeout_seconds, max_retries = 0).bind_tools(openai_tools)
+            client = ChatOpenAI(api_key = SecretStr(settings.llm_api_key), base_url = settings.llm_base_url, model = model_name, temperature = 0.1, max_tokens = settings.llm_max_tokens, timeout = settings.llm_timeout_seconds, max_retries = 0).bind_tools(openai_tools) # type: ignore
 
             try:
                 ai_msg = await client.ainvoke(messages)
@@ -286,7 +286,7 @@ async def _invoke_llm_with_resilience(messages: list[BaseMessage], openai_tools:
 
                 delay = min(1.5 * (2**attempt), 10.0)
                 await asyncio.sleep(delay + random.uniform(0.1, 0.5))
-            except BadRequestError as exc:
+            except (BadRequestError, PermissionDeniedError, NotFoundError) as exc:
                 last_exc = exc
                 total_retries += 1
 
