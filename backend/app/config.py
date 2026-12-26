@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     llm_model: str = "openai/gpt-oss-120b"
 
     # Separate TPM buckets on Groq free tier; used automatically if primary hits 429
-    llm_fallback_models: str = "llama-3.3-70b-versatile,qwen/qwen3-32b"
+    llm_fallback_models: str = "openai/gpt-oss-20b,qwen/qwen3.8-27b"
     llm_timeout_seconds: float = 30.0
     llm_max_tokens: int = 700
     llm_max_retries: int = 3
