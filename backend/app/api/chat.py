@@ -1,4 +1,5 @@
 import json
+import httpx
 from typing import Any
 from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -7,6 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.config import get_settings
 from app.agent.graph import load_session_history, run_genie_stream, run_genie_turn
 from app.auth.dependencies import bearer_scheme, get_current_user
 from app.db.models import ChatMessage, User
@@ -91,3 +93,37 @@ async def clear_chat_history(session_id: str, current_user: User = Depends(get_c
     await db.commit()
 
     return {"status": "cleared", "session_id": session_id}
+
+
+@router.post("/transcribe")
+async def transcribe_voice(request: Request, current_user: User = Depends(get_current_user)) -> dict[str, str]:
+    """
+        Transcribe recorded browser audio bytes into text using Groq's Whisper model (supports English and Hinglish).
+    """
+    settings = get_settings()
+
+    if not settings.llm_api_key:
+        raise HTTPException(status_code = status.HTTP_500_INTERNAL_SERVER_ERROR, detail = "LLM_API_KEY is not configured.")
+
+    audio_bytes = await request.body()
+
+    if not audio_bytes:
+        raise HTTPException(status_code = status.HTTP_400_BAD_REQUEST, detail = "Empty audio recording.")
+
+    content_type = (request.headers.get("content-type") or "audio/webm").split(";")[0].strip()
+    ext = "ogg" if "ogg" in content_type else "mp4" if "mp4" in content_type else "webm"
+
+    async with httpx.AsyncClient(timeout = 30.0) as client:
+        resp = await client.post(
+            f"{settings.llm_base_url.rstrip('/')}/audio/transcriptions",
+            headers = {"Authorization": f"Bearer {settings.llm_api_key}"},
+            data = {"model": "whisper-large-v3-turbo"},
+            files = {"file": (f"voice.{ext}", audio_bytes, content_type)},
+        )
+
+    if resp.status_code != 200:
+        raise HTTPException(status_code = status.HTTP_502_BAD_GATEWAY, detail = f"Transcription failed: {resp.text[:200]}")
+
+    text = (resp.json().get("text") or "").strip()
+
+    return {"text": text}
