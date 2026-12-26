@@ -1,0 +1,30 @@
+name: Keep Twiggy Genie Alive
+
+on:
+  schedule:
+    # Runs every 15 minutes (~96 runs/day)
+    - cron: "*/15 * * * *"
+  workflow_dispatch: # Allows manual test runs from the GitHub Actions tab
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check cutoff date (Jan 30, 2027)
+        id: date_check
+        run: |
+          if [ "$(date -u +%Y%m%d)" -gt "20270130" ]; then
+            echo "Past Jan 30, 2027 cutoff — skipping pings."
+            echo "active=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "active=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Ping Backend Health & Frontend
+        if: steps.date_check.outputs.active == 'true'
+        run: |
+          echo "Pinging backend..."
+          curl -fsS --max-time 25 https://twiggy-genie-api-eta.vercel.app/health
+          echo ""
+          echo "Pinging frontend..."
+          curl -fsS --max-time 25 -o /dev/null -w "Frontend HTTP %{http_code}\n" https://twiggy-genie-six-dun.vercel.app/
